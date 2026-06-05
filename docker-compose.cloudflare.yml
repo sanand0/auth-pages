@@ -1,0 +1,9 @@
+# Optional: run Cloudflare Tunnel as a sidecar.
+# This uses host networking so the tunnel can reach http://localhost:8000 on Linux.
+# If you run cloudflared outside Docker, ignore this file.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARED_TOKEN:?set CLOUDFLARED_TOKEN in .env}
+    network_mode: host
+    restart: unless-stopped

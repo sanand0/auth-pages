@@ -1,0 +1,11 @@
+# Change these to your own email/domain before running ./scripts/compile-acl.py.
+# Supported keys: public, emails, domains, email_wildcards, domain_wildcards
+public: false
+emails:
+  - root.node@gmail.com
+domains:
+  - straive.com
+email_wildcards:
+  - "*@example.org"
+domain_wildcards:
+  - "*.example.edu"

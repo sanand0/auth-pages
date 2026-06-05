@@ -1,0 +1,5 @@
+.env
+pomerium/config.yaml
+data/*
+!data/.gitkeep
+.DS_Store

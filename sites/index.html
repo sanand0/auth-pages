@@ -1,0 +1,12 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Secure Static Pages</title></head>
+<body>
+  <h1>Secure Static Pages</h1>
+  <p>This is the root page served from <code>./sites/index.html</code>.</p>
+  <ul>
+    <li><a href="/public/">Public page</a></li>
+    <li><a href="/private/">Private page</a> — public in nginx-only mode; protected after Pomerium config is generated.</li>
+  </ul>
+</body>
+</html>

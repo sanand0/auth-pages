@@ -1,0 +1,19 @@
+services:
+  pages:
+    build: .
+    image: secure-static-pomerium-nginx:latest
+    ports:
+      - "127.0.0.1:9000:8000"
+    environment:
+      # auto = public mode until ./pomerium/config.yaml exists, then secure mode.
+      # public = always nginx only. secure = require Pomerium config and run Pomerium.
+      SECURE_STATIC_MODE: ${SECURE_STATIC_MODE:-auto}
+      POMERIUM_CONFIG: /etc/pomerium/config.yaml
+      NGINX_PUBLIC_CONFIG: /etc/secure-static/nginx/public.conf
+      NGINX_ORIGIN_CONFIG: /etc/secure-static/nginx/origin.conf
+    volumes:
+      - ./sites:/srv/sites:ro
+      - ./nginx:/etc/secure-static/nginx:ro
+      - ./pomerium:/etc/pomerium:ro
+      - ./data:/var/lib/pomerium
+    restart: unless-stopped
