@@ -1,5 +1,5 @@
 # Optional: run Cloudflare Tunnel as a sidecar.
-# This uses host networking so the tunnel can reach http://localhost:8000 on Linux.
+# This uses host networking so the tunnel can reach http://localhost:9000 on Linux.
 # If you run cloudflared outside Docker, ignore this file.
 services:
   cloudflared:

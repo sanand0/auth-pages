@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["PyYAML>=6.0.3"]
+# ///
 """Generate pomerium/config.yaml from folder-local .access.yaml files.
-
-No Python packages are required. This intentionally parses only a tiny YAML subset.
 
 Supported .access.yaml forms:
 
@@ -26,7 +28,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Tuple
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SITES = ROOT / "sites"
@@ -44,8 +47,8 @@ REQUIRED_ENV = [
 ]
 
 
-def read_env(path: Path) -> Dict[str, str]:
-    env: Dict[str, str] = {}
+def read_env(path: Path) -> dict[str, str]:
+    env: dict[str, str] = {}
     if not path.exists():
         raise SystemExit("Missing .env. Run: cp .env.example .env && ./scripts/init-secrets.sh")
     for raw in path.read_text().splitlines():
@@ -64,40 +67,38 @@ def quote(s: str) -> str:
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def parse_access(path: Path) -> Dict[str, object]:
-    data: Dict[str, object] = {
+def parse_access(path: Path) -> dict[str, object]:
+    try:
+        raw_data = yaml.safe_load(path.read_text()) or {}
+    except yaml.YAMLError as exc:
+        raise SystemExit(f"{path}: invalid YAML: {exc}") from exc
+    if not isinstance(raw_data, dict):
+        raise SystemExit(f"{path}: ACL must be a YAML mapping")
+
+    unsupported = sorted(set(raw_data) - {"public", *LIST_KEYS})
+    if unsupported:
+        raise SystemExit(f"{path}: unsupported key(s): {', '.join(unsupported)}")
+
+    data: dict[str, object] = {
         "public": False,
         "emails": [],
         "domains": [],
         "email_wildcards": [],
         "domain_wildcards": [],
     }
-    current: str | None = None
-    for lineno, raw in enumerate(path.read_text().splitlines(), start=1):
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*$", line)
-        if m:
-            key, value = m.group(1), m.group(2).strip().strip('"').strip("'")
-            if key == "public":
-                if value.lower() not in {"true", "false", "yes", "no", "1", "0"}:
-                    raise SystemExit(f"{path}:{lineno}: public must be true or false")
-                data["public"] = value.lower() in {"true", "yes", "1"}
-                current = None
-            elif key in LIST_KEYS:
-                data[key] = []
-                current = key
-            else:
-                raise SystemExit(f"{path}:{lineno}: unsupported key {key!r}")
-            continue
-        m = re.match(r"^\s*-\s*(.*?)\s*$", line)
-        if m and current in LIST_KEYS:
-            value = m.group(1).strip().strip('"').strip("'").lower()
-            if value:
-                data[current].append(value)  # type: ignore[index]
-            continue
-        raise SystemExit(f"{path}:{lineno}: could not parse line: {raw}")
+
+    if "public" in raw_data:
+        if not isinstance(raw_data["public"], bool):
+            raise SystemExit(f"{path}: public must be true or false")
+        data["public"] = raw_data["public"]
+
+    for key in LIST_KEYS:
+        values = raw_data.get(key, [])
+        if values is None:
+            values = []
+        if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+            raise SystemExit(f"{path}: {key} must be a list of strings")
+        data[key] = [value.lower() for value in values if value]
     return data
 
 
@@ -130,7 +131,7 @@ def validate_item(kind: str, value: str, source: Path) -> None:
         raise SystemExit(f"{source}: unsupported domain wildcard {value!r}; use *.example.com")
 
 
-def policy_rules(access: Dict[str, object], source: Path) -> List[Tuple[str, str, List[str]]]:
+def policy_rules(access: dict[str, object], source: Path) -> list[tuple[str, str, list[str]]]:
     emails = sorted(set(access["emails"]))  # type: ignore[arg-type]
     domains = sorted(set(access["domains"]))  # type: ignore[arg-type]
     email_wildcards = sorted(set(access["email_wildcards"]))  # type: ignore[arg-type]
@@ -155,7 +156,7 @@ def policy_rules(access: Dict[str, object], source: Path) -> List[Tuple[str, str
     for dw in domain_wildcards:
         domain_suffixes.add(dw[1:])  # *.example.com -> .example.com
 
-    rules: List[Tuple[str, str, List[str]]] = []
+    rules: list[tuple[str, str, list[str]]] = []
     if emails:
         rules.append(("email", "in", emails))
     if domain_exact:
@@ -165,7 +166,7 @@ def policy_rules(access: Dict[str, object], source: Path) -> List[Tuple[str, str
     return rules
 
 
-def append_policy(lines: List[str], access: Dict[str, object], source: Path, indent: str = "    ") -> None:
+def append_policy(lines: list[str], access: dict[str, object], source: Path, indent: str = "    ") -> None:
     rules = policy_rules(access, source)
     if not rules:
         raise SystemExit(f"{source}: non-public ACL must allow at least one email/domain")
@@ -189,7 +190,7 @@ def main() -> int:
     if public_base == auth_url:
         raise SystemExit(
             "Pomerium Core should not use the same URL for PUBLIC_BASE_URL and "
-            "AUTHENTICATE_SERVICE_URL. Use e.g. https://auth-pages.s-anand.net"
+            "AUTHENTICATE_SERVICE_URL. Use e.g. https://auth-pages.example.com"
         )
 
     access_files = sorted(
@@ -204,13 +205,13 @@ def main() -> int:
     # More-specific folders must be checked before the public catch-all route.
     routes.sort(key=lambda x: len(x[0].relative_to(SITES).parts), reverse=True)
 
-    lines: List[str] = []
+    lines: list[str] = []
     lines.extend([
         "# Generated by ./scripts/compile-acl.py. Do not edit by hand.",
         "# Folder-local ACL source files are named .access.yaml.",
         "# This is intended to run behind Cloudflare Tunnel: public HTTPS -> local HTTP :8000.",
         "",
-        "address: :8000",
+        "address: 127.0.0.1:8001",
         "insecure_server: true",
         f"authenticate_service_url: {quote(auth_url)}",
         "",

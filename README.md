@@ -8,6 +8,11 @@ The image contains only:
 - `Pomerium`, for Google OIDC login and access control
 - a small entrypoint that chooses public mode or secure mode
 
+In secure mode, nginx also fronts Pomerium on port `8000`. This lets the
+container normalize Cloudflare directory-style rewrites such as
+`/.pomerium/callback/index.html` back to Pomerium's reserved
+`/.pomerium/callback/` endpoint before Pomerium handles the request.
+
 Everything likely to change is mounted from the host:
 
 - `./sites` — static files
@@ -24,8 +29,8 @@ With Pomerium Core, do **not** use the exact same URL as both the protected rout
 Use:
 
 ```text
-pages.s-anand.net          -> the static pages
-auth-pages.s-anand.net     -> Pomerium's authenticate service
+pages.example.com          -> the static pages
+auth-pages.example.com     -> Pomerium's authenticate service
 ```
 
 Both public hostnames can point through the **same Cloudflare Tunnel** to the same local service:
@@ -34,7 +39,7 @@ Both public hostnames can point through the **same Cloudflare Tunnel** to the sa
 http://localhost:9000
 ```
 
-This bundle is configured for that pattern. If exact single-host auth such as `https://pages.s-anand.net/oauth2/callback` is mandatory, Pomerium is not the right fit; use `oauth2-proxy + nginx` or a custom app instead.
+This bundle is configured for that pattern. If exact single-host auth such as `https://pages.example.com/oauth2/callback` is mandatory, Pomerium is not the right fit; use `oauth2-proxy + nginx` or a custom app instead.
 
 ## 1. Run immediately with no configuration
 
@@ -97,7 +102,7 @@ Skip this section if you already run `cloudflared` elsewhere.
 In Cloudflare Zero Trust, create or edit a tunnel and add this public hostname:
 
 ```text
-Hostname: pages.s-anand.net
+Hostname: pages.example.com
 Service:  http://localhost:9000
 ```
 
@@ -119,7 +124,7 @@ This uses Docker host networking for the `cloudflared` sidecar, so it is best su
 At this point, before auth is enabled, this should work:
 
 ```text
-https://pages.s-anand.net/
+https://pages.example.com/
 ```
 
 DNS and TLS are intentionally not covered here because Cloudflare handles those outside this container.
@@ -140,7 +145,7 @@ In Google Cloud Console:
 8. Add this authorized redirect URI:
 
 ```text
-https://auth-pages.s-anand.net/oauth2/callback
+https://auth-pages.example.com/oauth2/callback
 ```
 
 9. Copy the **Client ID** and **Client secret**.
@@ -154,8 +159,8 @@ cp .env.example .env
 Set:
 
 ```env
-PUBLIC_BASE_URL=https://pages.s-anand.net
-AUTHENTICATE_SERVICE_URL=https://auth-pages.s-anand.net
+PUBLIC_BASE_URL=https://pages.example.com
+AUTHENTICATE_SERVICE_URL=https://auth-pages.example.com
 IDP_CLIENT_ID=<your Google OAuth client ID>
 IDP_CLIENT_SECRET=<your Google OAuth client secret>
 ```
@@ -171,15 +176,15 @@ Generate Pomerium secrets:
 For secure mode, add a second public hostname to the same tunnel:
 
 ```text
-Hostname: auth-pages.s-anand.net
+Hostname: auth-pages.example.com
 Service:  http://localhost:9000
 ```
 
 So your tunnel has both:
 
 ```text
-pages.s-anand.net       -> http://localhost:9000
-auth-pages.s-anand.net  -> http://localhost:9000
+pages.example.com       -> http://localhost:9000
+auth-pages.example.com  -> http://localhost:9000
 ```
 
 Both hit the same local port. Pomerium distinguishes them by the `Host` header.
@@ -244,7 +249,8 @@ Because `SECURE_STATIC_MODE=auto`, the container detects `pomerium/config.yaml` 
 ```text
 Browser
   -> Cloudflare Tunnel
-  -> Pomerium on localhost:9000
+  -> nginx edge on localhost:9000
+  -> Pomerium on 127.0.0.1:8001
   -> nginx origin on 127.0.0.1:8080
   -> ./sites
 ```
@@ -252,7 +258,7 @@ Browser
 Test:
 
 ```text
-https://pages.s-anand.net/public/
+https://pages.example.com/public/
 ```
 
 This should remain public.
@@ -260,7 +266,7 @@ This should remain public.
 Then open:
 
 ```text
-https://pages.s-anand.net/private/
+https://pages.example.com/private/
 ```
 
 You should be redirected to Google login. After login:
@@ -281,7 +287,7 @@ docker compose restart pages
 3. Visit:
 
 ```text
-https://pages.s-anand.net/private/
+https://pages.example.com/private/
 ```
 
 4. Confirm it works.
@@ -356,7 +362,7 @@ No Docker rebuild is required for file, ACL, nginx, Pomerium, or secret changes.
 ├── docker/entrypoint.sh
 ├── nginx/
 │   ├── public.conf      # nginx direct public mode, listens on :8000
-│   └── origin.conf      # nginx private origin mode, listens on 127.0.0.1:8080
+│   └── secure.conf      # nginx edge on :8000 plus origin on 127.0.0.1:8080
 ├── pomerium/
 │   └── config.yaml      # generated; ignored by Git
 ├── scripts/

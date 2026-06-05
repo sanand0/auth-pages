@@ -4,7 +4,7 @@ set -eu
 : "${SECURE_STATIC_MODE:=auto}"
 : "${POMERIUM_CONFIG:=/etc/pomerium/config.yaml}"
 : "${NGINX_PUBLIC_CONFIG:=/etc/secure-static/nginx/public.conf}"
-: "${NGINX_ORIGIN_CONFIG:=/etc/secure-static/nginx/origin.conf}"
+: "${NGINX_SECURE_CONFIG:=/etc/secure-static/nginx/secure.conf}"
 
 mkdir -p /run/nginx /var/cache/nginx /var/lib/pomerium
 
@@ -46,8 +46,8 @@ if [ "$mode" = "public" ]; then
   exec nginx -c "$NGINX_PUBLIC_CONFIG" -g 'daemon off;'
 fi
 
-if [ ! -f "$NGINX_ORIGIN_CONFIG" ]; then
-  echo "Missing nginx origin config: $NGINX_ORIGIN_CONFIG" >&2
+if [ ! -f "$NGINX_SECURE_CONFIG" ]; then
+  echo "Missing nginx secure config: $NGINX_SECURE_CONFIG" >&2
   exit 1
 fi
 
@@ -56,8 +56,8 @@ if [ ! -f "$POMERIUM_CONFIG" ]; then
   exit 1
 fi
 
-echo "Starting in SECURE mode: Pomerium listens on :8000; nginx origin listens on 127.0.0.1:8080"
-nginx -c "$NGINX_ORIGIN_CONFIG" -g 'daemon off;' &
+echo "Starting in SECURE mode: nginx listens on :8000; Pomerium listens on 127.0.0.1:8001; nginx origin listens on 127.0.0.1:8080"
+nginx -c "$NGINX_SECURE_CONFIG" -g 'daemon off;' &
 nginx_pid=$!
 
 pomerium -config "$POMERIUM_CONFIG" &

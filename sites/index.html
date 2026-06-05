@@ -7,6 +7,11 @@
   <ul>
     <li><a href="/public/">Public page</a></li>
     <li><a href="/private/">Private page</a> — public in nginx-only mode; protected after Pomerium config is generated.</li>
+    <li><a id="logout-link" href="/.pomerium/sign_out">Log out</a></li>
   </ul>
+  <script>
+    document.getElementById("logout-link").href =
+      "/.pomerium/sign_out?pomerium_redirect_uri=" + encodeURIComponent(location.origin + "/");
+  </script>
 </body>
 </html>

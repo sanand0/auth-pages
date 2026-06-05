@@ -1,7 +1,8 @@
 # Static pages gateway:
 # - public mode: nginx serves ./sites directly on :8000
-# - secure mode: Pomerium listens on :8000, authenticates with Google OIDC,
-#   authorizes by route policy, then proxies to nginx on 127.0.0.1:8080
+# - secure mode: nginx fronts Pomerium on :8000, Pomerium authenticates with
+#   Google OIDC, authorizes by route policy, then proxies to nginx on
+#   127.0.0.1:8080
 #
 # All changing files/config are mounted from the host. The image contains only
 # nginx, Pomerium, and the small entrypoint that chooses public vs secure mode.

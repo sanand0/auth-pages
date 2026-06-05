@@ -10,7 +10,7 @@ services:
       SECURE_STATIC_MODE: ${SECURE_STATIC_MODE:-auto}
       POMERIUM_CONFIG: /etc/pomerium/config.yaml
       NGINX_PUBLIC_CONFIG: /etc/secure-static/nginx/public.conf
-      NGINX_ORIGIN_CONFIG: /etc/secure-static/nginx/origin.conf
+      NGINX_SECURE_CONFIG: /etc/secure-static/nginx/secure.conf
     volumes:
       - ./sites:/srv/sites:ro
       - ./nginx:/etc/secure-static/nginx:ro
