@@ -1,9 +1,35 @@
 # Prompts
 
+## What's databroker, 05 Jun 2026
+
+<!--
+cd ~/code/auth-pages
+codex --model gpt-5.5 --config model_reasoning_effort=medium
+-->
+
+When I run this app, it creates a data/databroker/ as root:root with files like
+
+ 27494 Jun  5 22:50 000045.log
+  8722 Jun  5 22:30 000047.sst
+     0 Jun  5 22:30 LOCK
+   241 Jun  5 22:18 MANIFEST-000039
+   448 Jun  5 22:30 MANIFEST-000044
+     0 Jun  5 19:48 marker.format-version.000001.013
+     0 Jun  5 22:30 marker.manifest.000009.MANIFEST-000044
+  2788 Jun  5 22:30 OPTIONS-000046
+
+What are these? Why does this happen?
+
+---
+
+Document in README.md, very concisely, why this file is created, how to delete it, implications, and alternatives/fixes, in a few sentences.
+
+<!-- codex resume 019e9845-7362-79c3-9e17-8ae22888c162 -->
+
 ## Get it working, 05 Jun 2026
 
 <!--
-cd ~/code/static-pages
+cd ~/code/auth-pages
 codex --model gpt-5.5 --config model_reasoning_effort=medium
 -->
 

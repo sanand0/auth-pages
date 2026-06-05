@@ -379,6 +379,16 @@ No Docker rebuild is required for file, ACL, nginx, Pomerium, or secret changes.
 └── .env                 # you create; ignored by Git
 ```
 
+In secure mode, Pomerium creates `data/databroker/` because
+`scripts/compile-acl.py` configures its file-backed databroker at
+`/var/lib/pomerium/databroker`, and Compose bind-mounts that path to `./data`.
+These Pebble/RocksDB-style files are runtime auth state; stop the container
+before deleting `data/databroker/`, expect sessions/runtime state to reset, and
+let Pomerium recreate it on the next secure start. If host `root:root` files are
+inconvenient, use a Docker named volume for `/var/lib/pomerium` or run the
+container as a non-root UID after making nginx and Pomerium runtime paths
+writable.
+
 ## 12. Security notes
 
 - `.access.yaml` and all dotfiles are never served by nginx.
